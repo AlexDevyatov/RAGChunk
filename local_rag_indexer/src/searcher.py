@@ -22,16 +22,23 @@ class VectorSearcher:
     """
     
     def __init__(self, 
-                 index_dir: str = "../index",
+                 index_dir: str = "index",
                  model_name: str = "nomic-embed-text"):
         """
         Инициализация поисковика.
         
         Args:
-            index_dir: Директория с индексом
+            index_dir: Директория с индексом (относительно корня проекта)
             model_name: Название модели для эмбеддингов
         """
-        self.index_dir = Path(index_dir).resolve()
+        # Преобразуем относительный путь в абсолютный относительно корня проекта
+        if Path(index_dir).is_absolute():
+            self.index_dir = Path(index_dir)
+        else:
+            # Предполагаем, что корень проекта - родительская директория от src
+            project_root = Path(__file__).parent.parent
+            self.index_dir = (project_root / index_dir).resolve()
+            
         self.model_name = model_name
         
         self.indexer = None
@@ -55,7 +62,7 @@ class VectorSearcher:
         """
         try:
             # Проверяем существование индекса
-            if not index_exists(self.index_dir):
+            if not index_exists(str(self.index_dir)):
                 logger.error(f"Индекс не найден в {self.index_dir}")
                 logger.info("Сначала создайте индекс с помощью main.py")
                 return False
@@ -279,12 +286,12 @@ class VectorSearcher:
             print("-" * 40)
 
 
-def create_searcher(index_dir: str = "../index") -> Optional[VectorSearcher]:
+def create_searcher(index_dir: str = "index") -> Optional[VectorSearcher]:
     """
     Фабричная функция для создания поисковика.
     
     Args:
-        index_dir: Директория с индексом
+        index_dir: Директория с индексом (относительно корня проекта)
         
     Returns:
         Экземпляр VectorSearcher или None в случае ошибки
@@ -299,7 +306,7 @@ def create_searcher(index_dir: str = "../index") -> Optional[VectorSearcher]:
 def search_documents(query: str, 
                      k: int = 5, 
                      threshold: float = 0.0,
-                     index_dir: str = "../index") -> List[Dict[str, Any]]:
+                     index_dir: str = "index") -> List[Dict[str, Any]]:
     """
     Упрощённая функция для поиска документов.
     
