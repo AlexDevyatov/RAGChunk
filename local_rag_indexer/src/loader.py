@@ -12,7 +12,7 @@ import logging
 from pypdf import PdfReader
 
 # Для обработки различных форматов
-from unstructured.partition.auto import partition
+# from unstructured.partition.auto import partition  # временно отключено из-за проблем с зависимостями
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +97,10 @@ def load_single_document(file_path: Path) -> Optional[Dict[str, Any]]:
             content = load_text_file(file_path)
         else:
             # Используем unstructured для других форматов
-            content = load_with_unstructured(file_path)
-        
+            # content = load_with_unstructured(file_path)  # временно отключено
+            logger.warning(f"Формат {ext} не поддерживается без библиотеки unstructured")
+            return None
+
         if not content or not content.strip():
             logger.warning(f"Файл {file_path} пуст или не содержит текста")
             return None
@@ -138,7 +140,8 @@ def load_pdf(file_path: Path) -> str:
     except Exception as e:
         logger.error(f"Ошибка при чтении PDF {file_path}: {e}")
         # Пробуем unstructured как запасной вариант
-        return load_with_unstructured(file_path)
+        # return load_with_unstructured(file_path)  # временно отключено
+        return ""
 
 
 def load_text_file(file_path: Path) -> str:
@@ -171,30 +174,30 @@ def load_text_file(file_path: Path) -> str:
         return ""
 
 
-def load_with_unstructured(file_path: Path) -> str:
-    """
-    Загружает документ с помощью библиотеки unstructured.
-    Поддерживает множество форматов: DOCX, PPTX, HTML и др.
-    
-    Args:
-        file_path: Путь к файлу
-        
-    Returns:
-        Текст из документа
-    """
-    try:
-        elements = partition(str(file_path))
-        text_parts = []
-        
-        for element in elements:
-            if hasattr(element, 'text') and element.text:
-                text_parts.append(element.text)
-        
-        return "\n".join(text_parts)
-    
-    except Exception as e:
-        logger.error(f"Ошибка при использовании unstructured для {file_path}: {e}")
-        return ""
+# def load_with_unstructured(file_path: Path) -> str:
+#     """
+#     Загружает документ с помощью библиотеки unstructured.
+#     Поддерживает множество форматов: DOCX, PPTX, HTML и др.
+#
+#     Args:
+#         file_path: Путь к файлу
+#
+#     Returns:
+#         Текст из документа
+#     """
+#     try:
+#         elements = partition(str(file_path))
+#         text_parts = []
+#
+#         for element in elements:
+#             if hasattr(element, 'text') and element.text:
+#                 text_parts.append(element.text)
+#
+#         return "\n".join(text_parts)
+#
+#     except Exception as e:
+#         logger.error(f"Ошибка при использовании unstructured для {file_path}: {e}")
+#         return ""
 
 
 def validate_documents(documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -251,4 +254,4 @@ if __name__ == "__main__":
             
     except Exception as e:
         print(f"Ошибка: {e}", file=sys.stderr)
-        sys.exit(1)"
+        sys.exit(1)

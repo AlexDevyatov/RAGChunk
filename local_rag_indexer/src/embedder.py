@@ -81,9 +81,17 @@ class OllamaEmbedder:
             
             # Проверяем наличие модели
             models_response = ollama.list()
-            models = [model["name"] for model in models_response.get("models", [])]
-            
-            if self.model_name not in models:
+            models = [model.model for model in models_response.models]
+
+            # Проверяем полное имя или имя без тега
+            model_found = False
+            for model in models:
+                if model == self.model_name or model.startswith(self.model_name + ":"):
+                    model_found = True
+                    self.model_name = model  # используем полное имя
+                    break
+
+            if not model_found:
                 logger.warning(
                     f"Модель {self.model_name} не найдена в Ollama. "
                     f"Доступные модели: {', '.join(models)}"
@@ -321,4 +329,4 @@ if __name__ == "__main__":
             
     except Exception as e:
         print(f"Ошибка: {e}", file=sys.stderr)
-        sys.exit(1)"
+        sys.exit(1)

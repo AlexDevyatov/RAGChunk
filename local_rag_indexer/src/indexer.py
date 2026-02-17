@@ -12,7 +12,7 @@ from datetime import datetime
 import numpy as np
 import faiss
 
-from .embedder import OllamaEmbedder
+from embedder import OllamaEmbedder
 
 logger = logging.getLogger(__name__)
 
@@ -395,4 +395,4 @@ if __name__ == "__main__":
             
     except Exception as e:
         print(f"Ошибка: {e}", file=sys.stderr)
-        sys.exit(1)"
+        sys.exit(1)

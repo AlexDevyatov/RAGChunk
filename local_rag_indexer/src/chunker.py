@@ -234,4 +234,4 @@ if __name__ == "__main__":
             
     except Exception as e:
         print(f"Ошибка: {e}", file=sys.stderr)
-        sys.exit(1)"
+        sys.exit(1)

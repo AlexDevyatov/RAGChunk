@@ -10,8 +10,8 @@ from typing import List, Dict, Any, Optional, Tuple
 import numpy as np
 import faiss
 
-from .embedder import OllamaEmbedder, create_embedder
-from .indexer import VectorIndexer, create_indexer, index_exists
+from embedder import OllamaEmbedder, create_embedder
+from indexer import VectorIndexer, create_indexer, index_exists
 
 logger = logging.getLogger(__name__)
 
@@ -378,4 +378,4 @@ if __name__ == "__main__":
             break
         except Exception as e:
             print(f"\nОшибка: {e}")
-            continue"
+            continue
