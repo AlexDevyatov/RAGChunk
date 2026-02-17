@@ -121,10 +121,10 @@ class OllamaEmbedder:
         if LANGCHAIN_OLLAMA_AVAILABLE:
             try:
                 # Используем langchain-ollama если доступен
+                # Новые версии langchain-ollama не поддерживают параметр timeout
                 return OllamaEmbeddings(
                     model=self.model_name,
-                    base_url=self.base_url,
-                    timeout=self.timeout
+                    base_url=self.base_url
                 )
             except Exception as e:
                 logger.warning(f"Не удалось инициализировать langchain-ollama: {e}")

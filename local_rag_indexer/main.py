@@ -4,6 +4,7 @@
 """
 
 import sys
+import argparse
 import logging
 from pathlib import Path
 
@@ -28,7 +29,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def main():
+def main(overwrite: bool = False):
     """
     Основная функция индексации.
     """
@@ -104,11 +105,14 @@ def main():
         
         # Проверяем, существует ли индекс
         if index_exists("index"):
-            print("Внимание: Индекс уже существует.")
-            response = input("Перезаписать существующий индекс? (y/n): ").strip().lower()
-            if response != 'y':
-                print("Индексация отменена.")
-                return False
+            if not overwrite:
+                print("Внимание: Индекс уже существует.")
+                response = input("Перезаписать существующий индекс? (y/n): ").strip().lower()
+                if response != 'y':
+                    print("Индексация отменена.")
+                    return False
+            else:
+                print("Внимание: Индекс уже существует. Перезапись (--yes).")
             
         success = indexer.create_index(chunks, embedder)
         
@@ -191,6 +195,10 @@ def check_requirements():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Local RAG Indexer")
+    parser.add_argument("-y", "--yes", action="store_true", help="Перезаписать индекс без запроса подтверждения")
+    args = parser.parse_args()
+
     print("\n" + "=" * 60)
     print("LOCAL RAG INDEXER")
     print("=" * 60)
@@ -200,7 +208,7 @@ if __name__ == "__main__":
         sys.exit(1)
     
     # Запускаем индексацию
-    success = main()
+    success = main(overwrite=args.yes)
     
     if success:
         print("\n" + "=" * 60)

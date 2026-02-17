@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Local RAG Indexer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: #f5f5f5;
+      color: #1a1a1a;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.5rem;
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 0.75rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+      resize: vertical;
+    }
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1.25rem;
+      font-size: 1rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    #answer {
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    #sources {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+    #sources h3 { margin: 0 0 0.5rem 0; font-size: 1rem; }
+    .source-item {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #eee;
+    }
+    .source-item:last-child { border-bottom: none; }
+    .source-meta { color: #64748b; font-size: 0.85rem; }
+    .error { color: #b91c1c; }
+    .loading { color: #64748b; }
+    .compare-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+    @media (max-width: 640px) { .compare-columns { grid-template-columns: 1fr; } }
+    .compare-block {
+      padding: 0.75rem;
+      background: #f8fafc;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+    .compare-block strong { display: block; margin-bottom: 0.5rem; }
+    .compare-meta { font-size: 0.8rem; color: #64748b; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Local RAG Indexer</h1>
+  <p>Введите запрос — ответ будет сформирован по проиндексированным документам.</p>
+
+  <div class="card">
+    <label for="query">Запрос</label>
+    <textarea id="query" placeholder="Например: Что такое машинное обучение?"></textarea>
+    <div style="margin-top: 0.75rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+      <button type="button" id="submit">Ответ по RAG</button>
+      <button type="button" id="compare">Сравнить с ответом LLM</button>
+      <label style="display: flex; align-items: center; gap: 0.35rem; font-weight: normal; cursor: pointer;">
+        <input type="checkbox" id="compare-checkbox">
+        <span>включать сравнение при отправке</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card" id="result-card" style="display: none;">
+    <label>Ответ</label>
+    <div id="answer"></div>
+    <div id="sources"></div>
+    <div id="meta" style="margin-top: 0.75rem; font-size: 0.85rem; color: #64748b;"></div>
+  </div>
+
+  <div class="card" id="compare-card" style="display: none;">
+    <h3 style="margin: 0 0 0.75rem 0;">Сравнение: RAG и ответ только от LLM</h3>
+    <div class="compare-columns">
+      <div class="compare-block">
+        <strong>С RAG (по документам)</strong>
+        <div id="compare-rag"></div>
+        <div id="compare-rag-meta" class="compare-meta"></div>
+      </div>
+      <div class="compare-block">
+        <strong>Без RAG (только LLM)</strong>
+        <div id="compare-direct"></div>
+        <div id="compare-direct-meta" class="compare-meta"></div>
+      </div>
+    </div>
+    <div id="compare-sources" style="margin-top: 1rem;"></div>
+  </div>
+
+  <div class="card" id="status" style="display: none;"></div>
+
+  <script>
+    const queryEl = document.getElementById('query');
+    const submitBtn = document.getElementById('submit');
+    const compareBtn = document.getElementById('compare');
+    const compareCheckbox = document.getElementById('compare-checkbox');
+    const resultCard = document.getElementById('result-card');
+    const answerEl = document.getElementById('answer');
+    const sourcesEl = document.getElementById('sources');
+    const metaEl = document.getElementById('meta');
+    const statusEl = document.getElementById('status');
+    const compareCard = document.getElementById('compare-card');
+    const compareRagEl = document.getElementById('compare-rag');
+    const compareRagMetaEl = document.getElementById('compare-rag-meta');
+    const compareDirectEl = document.getElementById('compare-direct');
+    const compareDirectMetaEl = document.getElementById('compare-direct-meta');
+    const compareSourcesEl = document.getElementById('compare-sources');
+
+    function showStatus(msg, isError) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = msg;
+      statusEl.className = 'card ' + (isError ? 'error' : 'loading');
+    }
+
+    function hideStatus() {
+      statusEl.style.display = 'none';
+    }
+
+    function showResult(data) {
+      resultCard.style.display = 'block';
+      answerEl.textContent = data.answer || '(Нет текста ответа)';
+      answerEl.classList.remove('error');
+
+      sourcesEl.innerHTML = '';
+      if (data.sources && data.sources.length > 0) {
+        const h3 = document.createElement('h3');
+        h3.textContent = 'Источники';
+        sourcesEl.appendChild(h3);
+        data.sources.forEach(function (s, i) {
+          const div = document.createElement('div');
+          div.className = 'source-item';
+          const content = (s.text || s.content || '').slice(0, 300);
+          const m = s.metadata || {};
+          const meta = [m.source || s.source, m.page].filter(Boolean).join(' — ');
+          div.innerHTML = '<div class="source-meta">' + (meta || 'Фрагмент ' + (i + 1)) + '</div><div>' + escapeHtml(content) + (content.length >= 300 ? '…' : '') + '</div>';
+          sourcesEl.appendChild(div);
+        });
+      }
+
+      metaEl.textContent = '';
+      if (data.processing_time != null) {
+        metaEl.textContent = 'Время ответа: ' + data.processing_time.toFixed(2) + ' с';
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderSources(sources, container) {
+      container.innerHTML = '';
+      if (sources && sources.length > 0) {
+        const h3 = document.createElement('h3');
+        h3.textContent = 'Источники (RAG)';
+        h3.style.margin = '0 0 0.5rem 0';
+        h3.style.fontSize = '1rem';
+        container.appendChild(h3);
+        sources.forEach(function (s, i) {
+          const div = document.createElement('div');
+          div.className = 'source-item';
+          const content = (s.text || s.content || '').slice(0, 300);
+          const m = s.metadata || {};
+          const meta = [m.filename || m.source || s.source].filter(Boolean).join(' — ');
+          div.innerHTML = '<div class="source-meta">' + escapeHtml(meta || 'Фрагмент ' + (i + 1)) + '</div><div>' + escapeHtml(content) + (content.length >= 300 ? '…' : '') + '</div>';
+          container.appendChild(div);
+        });
+      }
+    }
+
+    async function doQuery(useCompare) {
+      const query = queryEl.value.trim();
+      if (!query) return;
+
+      submitBtn.disabled = true;
+      compareBtn.disabled = true;
+      showStatus(useCompare ? 'Сравниваем RAG и LLM…' : 'Ожидание ответа…', false);
+      resultCard.style.display = 'none';
+      compareCard.style.display = 'none';
+
+      const endpoint = useCompare ? '/api/compare' : '/api/query';
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: query })
+        });
+        const data = await res.json().catch(function () { return {}; });
+
+        if (!res.ok) {
+          answerEl.textContent = data.detail || 'Ошибка ' + res.status;
+          answerEl.classList.add('error');
+          resultCard.style.display = 'block';
+          sourcesEl.innerHTML = '';
+          metaEl.textContent = '';
+          showStatus(res.status === 503 ? 'Сервис недоступен (индекс / API).' : (data.detail || res.statusText), true);
+        } else {
+          hideStatus();
+          if (useCompare) {
+            compareRagEl.textContent = (data.rag && data.rag.answer) || '(Нет ответа)';
+            compareDirectEl.textContent = (data.direct && data.direct.answer) || '(Нет ответа)';
+            compareRagMetaEl.textContent = data.rag && data.rag.processing_time != null ? 'Время: ' + data.rag.processing_time.toFixed(2) + ' с' : '';
+            compareDirectMetaEl.textContent = data.direct && data.direct.processing_time != null ? 'Время: ' + data.direct.processing_time.toFixed(2) + ' с' : '';
+            renderSources(data.rag && data.rag.sources ? data.rag.sources : [], compareSourcesEl);
+            compareCard.style.display = 'block';
+          } else {
+            showResult(data);
+          }
+        }
+      } catch (err) {
+        showStatus('Ошибка сети: ' + err.message, true);
+        resultCard.style.display = 'block';
+        answerEl.textContent = err.message;
+        answerEl.classList.add('error');
+        sourcesEl.innerHTML = '';
+        metaEl.textContent = '';
+      } finally {
+        submitBtn.disabled = false;
+        compareBtn.disabled = false;
+      }
+    }
+
+    submitBtn.addEventListener('click', function () {
+      doQuery(compareCheckbox.checked);
+    });
+
+    compareBtn.addEventListener('click', function () {
+      doQuery(true);
+    });
+  </script>
+</body>
+</html>

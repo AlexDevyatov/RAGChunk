@@ -7,8 +7,13 @@ python-dotenv>=1.0.0
 tqdm>=4.66.0
 ollama>=0.1.0
 langchain-ollama>=0.0.2
+openai>=1.0.0
 pymupdf>=1.23.0  # Альтернатива для PDF
 unstructured>=0.10.30  # Для обработки документов
+
+# Веб-сервер
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
 
 # Утилиты
 pathlib>=1.0.1
