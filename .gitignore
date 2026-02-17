@@ -1,0 +1,56 @@
+# IDE и редакторы
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Системные файлы
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Виртуальные окружения
+.venv/
+env/
+venv/
+
+# Логи
+*.log
+
+# Ollama модели (большие файлы)
+models/
+
+# Временные файлы
+*.tmp
+*.temp
+
+# Конфигурационные файлы (кроме примеров)
+.env
+.env.local
+
+# Документация
+_site/
+.sass-cache/
+
+# Тестовые данные
+test_*
+
+# Архивы
+*.zip
+*.tar.gz
+
+# Бинарные файлы
+*.exe
+*.dll
+
+# Continue
+.continue/
